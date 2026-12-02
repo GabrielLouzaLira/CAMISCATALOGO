@@ -52,18 +52,36 @@ function fillSelects() {
   const teamCategoryValue = $("#team-form select[name=categoryId]").value;
   const settingsCategoryValue = $("#settings-form select[name=initialCategoryId]").value;
   const categoryOptions = ordered(state.categories).map(category => `<option value="${esc(category.id)}">${esc(category.title)}</option>`).join("");
-  const teamOptions = ordered(state.teams).map(team => {
-    const label = [categoryFor(team.categoryId)?.title, team.group, team.name].filter(Boolean).join(" / ");
-    return `<option value="${esc(team.id)}">${esc(label)}</option>`;
-  }).join("");
   $("#team-form select").innerHTML = categoryOptions;
   if (teamCategoryValue && state.categories.some(category => category.id === teamCategoryValue)) $("#team-form select[name=categoryId]").value = teamCategoryValue;
-  $("#product-form select").innerHTML = teamOptions;
+  fillProductTeamOptions();
+  const teamOptions = ordered(state.teams).map(team => {
+    const label = [team.kind === "selecoes" ? "Seleção" : "Clube", categoryFor(team.categoryId)?.title, team.group, team.name].filter(Boolean).join(" / ");
+    return `<option value="${esc(team.id)}">${esc(label)}</option>`;
+  }).join("");
   const filterValue = $("#product-team-filter").value;
   $("#product-team-filter").innerHTML = `<option value="">Todos os times</option>${teamOptions}`;
   $("#product-team-filter").value = filterValue;
   $("#settings-form select[name=initialCategoryId]").innerHTML = `<option value="">Primeiro esporte visivel</option>${categoryOptions}`;
   $("#settings-form select[name=initialCategoryId]").value = settingsCategoryValue || state.settings.initialCategoryId || "";
+}
+
+function fillProductTeamOptions() {
+  const form = $("#product-form");
+  const selected = form.elements.teamKey.value;
+  const kind = form.elements.teamKindFilter.value;
+  const teams = ordered(state.teams.filter(team => !kind || team.kind === kind));
+  const option = team => {
+    const label = [categoryFor(team.categoryId)?.title, team.group, team.name].filter(Boolean).join(" / ");
+    return `<option value="${esc(team.id)}">${esc(label)}</option>`;
+  };
+  const clubs = teams.filter(team => team.kind !== "selecoes");
+  const selections = teams.filter(team => team.kind === "selecoes");
+  form.elements.teamKey.innerHTML = [
+    clubs.length && `<optgroup label="CLUBES / EQUIPES">${clubs.map(option).join("")}</optgroup>`,
+    selections.length && `<optgroup label="SELEÇÕES">${selections.map(option).join("")}</optgroup>`
+  ].filter(Boolean).join("");
+  if (teams.some(team => team.id === selected)) form.elements.teamKey.value = selected;
 }
 
 function renderMetrics() {
@@ -205,6 +223,8 @@ function openProduct(product = null) {
   form.dataset.editId = product?.id || "";
   form.querySelector("h2").textContent = product ? "EDITAR CAMISETA" : "NOVA CAMISETA";
   form.elements.images.required = false;
+  if (product) form.elements.teamKindFilter.value = teamFor(product.teamKey)?.kind || "";
+  fillProductTeamOptions();
   resetProductPhotos(product?.images || []);
   if (product) {
     form.elements.teamKey.value = product.teamKey;
@@ -299,6 +319,7 @@ $("#product-team-filter").addEventListener("change", () => {
   if (!$("#product-team-filter").value) $("#product-search").value = "";
   renderProducts();
 });
+$("#product-form select[name=teamKindFilter]").addEventListener("change", fillProductTeamOptions);
 $("#clear-product-filters").addEventListener("click", () => {
   $("#product-search").value = "";
   $("#product-team-filter").value = "";

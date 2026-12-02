@@ -420,6 +420,7 @@ const handler = {
       return fail("Metodo nao permitido.", 405);
     }
 
+    if (path === "/admin") return env.ASSETS.fetch(new Request(new URL("/admin.html", url), request));
     const asset = await env.ASSETS.fetch(request);
     if (asset.status !== 404) return asset;
     return path.includes(".") ? asset : env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
